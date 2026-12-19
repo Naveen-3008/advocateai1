@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile, role preference, language, and dashboard settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "role": { "type": "string", "enum": ["advocate", "junior_advocate", "law_student", "general_user"] },
+        "barCouncilId": { "type": "string", "maxLength": 80 },
+        "preferredLanguage": { "type": "string", "enum": ["English", "Tamil", "Hindi", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi"] },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "dpdpConsent": { "type": "boolean" },
+        "dashboardWidgets": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "preferredLanguage", "dpdpConsent", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "AI Legal Conversation",
+      "description": "A user-owned conversational thread with the Indian Legal AI Assistant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "language": { "type": "string", "maxLength": 40 },
+        "mode": { "type": "string", "enum": ["fast", "deep"] },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "language", "mode", "messageCount", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Chat Message",
+      "description": "An individual message inside a user's legal AI conversation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 32000 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "citationsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "CaseRecord": {
+      "title": "Legal Case",
+      "description": "A tracked legal matter inside a user's case management workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "caseCode": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "opposingParty": { "type": "string", "maxLength": 160 },
+        "court": { "type": "string", "maxLength": 180 },
+        "cnrNumber": { "type": "string", "maxLength": 40 },
+        "caseType": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Active", "Pending Filing", "Under Argument", "Reserved for Orders", "Closed", "Disposed"] },
+        "nextHearingDate": { "type": "string", "maxLength": 40 },
+        "sections": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 6000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "caseCode", "title", "status", "createdAt", "updatedAt"]
+    },
+    "ClientRecord": {
+      "title": "Client",
+      "description": "Private client contact details belonging to an advocate or law firm user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "createdAt", "updatedAt"]
+    },
+    "Hearing": {
+      "title": "Hearing Date",
+      "description": "Scheduled court hearing or appearance reminder.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "caseId": { "type": "string", "maxLength": 128 },
+        "caseTitle": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "court": { "type": "string", "maxLength": 180 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "purpose": { "type": "string", "maxLength": 240 },
+        "reminderEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "caseTitle", "date", "reminderEnabled", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "Legal Task",
+      "description": "Deadline or action item linked to a legal case or filing.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "caseId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "dueDate": { "type": "string", "maxLength": 30 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "DraftDoc": {
+      "title": "Legal Document Draft",
+      "description": "AI-assisted editable legal document draft with revision snapshots.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 64000 },
+        "language": { "type": "string", "maxLength": 40 },
+        "version": { "type": "integer" },
+        "status": { "type": "string", "enum": ["Draft", "Review Pending", "Finalized"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "content", "version", "status", "createdAt", "updatedAt"]
+    },
+    "CaseAnalysis": {
+      "title": "Case Intelligence Analysis",
+      "description": "Structured AI analysis workspace generated from uploaded case documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileType": { "type": "string", "maxLength": 60 },
+        "summaryMarkdown": { "type": "string", "maxLength": 64000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "summaryMarkdown", "createdAt", "updatedAt"]
+    },
+    "SavedJudgment": {
+      "title": "Saved Judgment or Bookmark",
+      "description": "Saved legal precedent or library item bookmarked by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "court": { "type": "string", "maxLength": 160 },
+        "citation": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 60 },
+        "sourceUrl": { "type": "string", "maxLength": 600 },
+        "verified": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "verified", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "Notification",
+      "description": "User-scoped reminder or platform notification.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "message", "read", "createdAt"]
+    },
+    "UsageLog": {
+      "title": "AI Usage Log",
+      "description": "Metadata-only record of AI feature consumption for billing/monitoring (never stores private legal text).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "feature": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["ok", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "feature", "status", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Security and access event record for compliance.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "Contact Inquiry",
+      "description": "Public contact form submission.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "System Configuration",
+      "description": "Administrator-controlled platform settings.",
+      "type": "object",
+      "properties": {
+        "defaultModel": { "type": "string", "maxLength": 80 },
+        "enableResearchGrounding": { "type": "boolean" },
+        "enableDrafting": { "type": "boolean" },
+        "enableCaseIntelligence": { "type": "boolean" },
+        "dailyLimitPerUser": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["defaultModel", "enableResearchGrounding", "enableDrafting", "enableCaseIntelligence", "dailyLimitPerUser", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Server-managed administrator role registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Isolated private profile documents per user."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned AI Legal Assistant conversation threads."
+    },
+    "/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Individual messages strictly scoped to conversation owner."
+    },
+    "/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/CaseRecord" },
+      "description": "User-owned case management records."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/ClientRecord" },
+      "description": "User-owned private client directory."
+    },
+    "/hearings/{hearingId}": {
+      "schema": { "$ref": "#/entities/Hearing" },
+      "description": "User-owned court hearing schedule."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User-owned legal tasks and deadlines."
+    },
+    "/drafts/{draftId}": {
+      "schema": { "$ref": "#/entities/DraftDoc" },
+      "description": "User-owned drafted legal documents."
+    },
+    "/caseAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/CaseAnalysis" },
+      "description": "User-owned AI Case Intelligence reports."
+    },
+    "/savedJudgments/{itemId}": {
+      "schema": { "$ref": "#/entities/SavedJudgment" },
+      "description": "User-owned bookmarked precedents and library items."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User-owned notifications and reminders."
+    },
+    "/usageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Metadata-only AI consumption records."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Security and access auditing trail."
+    },
+    "/contactMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Public contact form inquiries readable only by administrators."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Platform configuration editable only by administrators."
+    }
+  }
+}

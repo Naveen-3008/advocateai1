@@ -1,0 +1,534 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'naveenuvuv@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isReqStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidRole(role) {
+      return role in ['advocate', 'junior_advocate', 'law_student', 'general_user'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['English', 'Tamil', 'Hindi', 'Telugu', 'Malayalam', 'Kannada', 'Bengali', 'Marathi'];
+    }
+
+    function isValidTheme(theme) {
+      return theme in ['light', 'dark', 'system'];
+    }
+
+    // Validation Blueprints (called on BOTH create and update)
+    function isValidUserProfile(data) {
+      return isReqStr(data.uid, 1, 128)
+        && isReqStr(data.email, 3, 200)
+        && isReqStr(data.displayName, 1, 120)
+        && isValidRole(data.role)
+        && isValidLanguage(data.preferredLanguage)
+        && data.dpdpConsent is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isOptStr(data, 'photoURL', 600)
+        && isOptStr(data, 'barCouncilId', 80)
+        && (!('themePreference' in data) || isValidTheme(data.themePreference))
+        && isOptStr(data, 'dashboardWidgets', 500);
+    }
+
+    function isValidConversation(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.title, 1, 160)
+        && isReqStr(data.language, 1, 40)
+        && (data.mode in ['fast', 'deep'])
+        && data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && (data.role in ['user', 'assistant'])
+        && isReqStr(data.content, 1, 32000)
+        && isOptStr(data, 'attachmentName', 200)
+        && isOptStr(data, 'modelUsed', 80)
+        && (!('citationsCount' in data) || (data.citationsCount is int && data.citationsCount >= 0 && data.citationsCount <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCase(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.caseCode, 1, 64)
+        && isReqStr(data.title, 1, 220)
+        && (data.status in ['Active', 'Pending Filing', 'Under Argument', 'Reserved for Orders', 'Closed', 'Disposed'])
+        && isOptStr(data, 'clientName', 160)
+        && isOptStr(data, 'opposingParty', 160)
+        && isOptStr(data, 'court', 180)
+        && isOptStr(data, 'cnrNumber', 40)
+        && isOptStr(data, 'caseType', 80)
+        && isOptStr(data, 'nextHearingDate', 40)
+        && isOptStr(data, 'sections', 400)
+        && isOptStr(data, 'notes', 6000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.name, 1, 160)
+        && isOptStr(data, 'phone', 40)
+        && isOptStr(data, 'email', 200)
+        && isOptStr(data, 'address', 400)
+        && isOptStr(data, 'notes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHearing(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isOptStr(data, 'caseId', 128)
+        && isReqStr(data.caseTitle, 1, 220)
+        && isOptStr(data, 'court', 180)
+        && isReqStr(data.date, 8, 30)
+        && isOptStr(data, 'purpose', 240)
+        && data.reminderEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isOptStr(data, 'caseId', 128)
+        && isReqStr(data.title, 1, 220)
+        && isOptStr(data, 'dueDate', 30)
+        && (data.priority in ['Low', 'Medium', 'High'])
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDraft(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.title, 1, 220)
+        && isReqStr(data.category, 1, 100)
+        && isReqStr(data.content, 1, 64000)
+        && isOptStr(data, 'language', 40)
+        && data.version is int && data.version >= 1 && data.version <= 1000
+        && (data.status in ['Draft', 'Review Pending', 'Finalized'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCaseAnalysis(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.title, 1, 220)
+        && isOptStr(data, 'fileName', 200)
+        && isOptStr(data, 'fileType', 60)
+        && isReqStr(data.summaryMarkdown, 1, 64000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedJudgment(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.title, 1, 300)
+        && isOptStr(data, 'court', 160)
+        && isOptStr(data, 'citation', 160)
+        && isOptStr(data, 'date', 60)
+        && isOptStr(data, 'sourceUrl', 600)
+        && data.verified is bool
+        && isOptStr(data, 'notes', 3000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.title, 1, 160)
+        && isReqStr(data.message, 1, 600)
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageLog(data) {
+      return isReqStr(data.ownerId, 1, 128)
+        && isReqStr(data.feature, 1, 60)
+        && isOptStr(data, 'model', 80)
+        && (data.status in ['ok', 'error'])
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return isReqStr(data.actorId, 1, 128)
+        && isReqStr(data.action, 1, 120)
+        && isOptStr(data, 'resourceType', 80)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return isReqStr(data.name, 1, 120)
+        && isReqStr(data.email, 3, 200)
+        && isReqStr(data.subject, 1, 180)
+        && isReqStr(data.message, 5, 3000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSystemConfig(data) {
+      return isReqStr(data.defaultModel, 1, 80)
+        && data.enableResearchGrounding is bool
+        && data.enableDrafting is bool
+        && data.enableCaseIntelligence is bool
+        && data.dailyLimitPerUser is int && data.dailyLimitPerUser >= 1 && data.dailyLimitPerUser <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Admins registry (read-only for client checks; managed server-side/console)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 2. Users (PII strictly isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'preferredLanguage', 'dpdpConsent', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'barCouncilId', 'preferredLanguage', 'themePreference', 'dpdpConsent', 'dashboardWidgets', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'barCouncilId', 'preferredLanguage', 'themePreference', 'dpdpConsent', 'dashboardWidgets', 'updatedAt']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 3. Conversations & Messages subcollection (Master Gate pattern)
+    match /conversations/{convId} {
+      allow get: if isValidId(convId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(convId)
+        && isSignedIn()
+        && isValidConversation(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'language', 'mode', 'messageCount', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'language', 'mode', 'messageCount', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(convId)
+        && isSignedIn()
+        && isValidConversation(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'mode', 'messageCount', 'updatedAt']);
+      allow delete: if isValidId(convId) && isSignedIn() && existing().ownerId == request.auth.uid;
+
+      match /messages/{msgId} {
+        allow get: if isValidId(convId) && isValidId(msgId) && isSignedIn()
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow list: if isValidId(convId) && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(convId) && isValidId(msgId)
+          && isSignedIn()
+          && isValidMessage(incoming())
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().keys().hasAll(['ownerId', 'role', 'content', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'role', 'content', 'attachmentName', 'modelUsed', 'citationsCount', 'createdAt'])
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(convId) && isValidId(msgId) && isSignedIn()
+          && existing().ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // 4. Cases
+    match /cases/{caseId} {
+      allow get: if isValidId(caseId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(caseId)
+        && isSignedIn()
+        && isValidCase(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'caseCode', 'title', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'caseCode', 'title', 'clientName', 'opposingParty', 'court', 'cnrNumber', 'caseType', 'status', 'nextHearingDate', 'sections', 'notes', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(caseId)
+        && isSignedIn()
+        && isValidCase(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caseCode', 'title', 'clientName', 'opposingParty', 'court', 'cnrNumber', 'caseType', 'status', 'nextHearingDate', 'sections', 'notes', 'updatedAt']);
+      allow delete: if isValidId(caseId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Clients
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(clientId)
+        && isSignedIn()
+        && isValidClient(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'name', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'phone', 'email', 'address', 'notes', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(clientId)
+        && isSignedIn()
+        && isValidClient(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'address', 'notes', 'updatedAt']);
+      allow delete: if isValidId(clientId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. Hearings
+    match /hearings/{hearingId} {
+      allow get: if isValidId(hearingId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(hearingId)
+        && isSignedIn()
+        && isValidHearing(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'caseTitle', 'date', 'reminderEnabled', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'caseId', 'caseTitle', 'court', 'date', 'purpose', 'reminderEnabled', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(hearingId)
+        && isSignedIn()
+        && isValidHearing(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caseId', 'caseTitle', 'court', 'date', 'purpose', 'reminderEnabled', 'updatedAt']);
+      allow delete: if isValidId(hearingId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. Tasks
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(taskId)
+        && isSignedIn()
+        && isValidTask(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'priority', 'completed', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'caseId', 'title', 'dueDate', 'priority', 'completed', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(taskId)
+        && isSignedIn()
+        && isValidTask(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['caseId', 'title', 'dueDate', 'priority', 'completed', 'updatedAt']);
+      allow delete: if isValidId(taskId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 8. Legal Drafts
+    match /drafts/{draftId} {
+      allow get: if isValidId(draftId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(draftId)
+        && isSignedIn()
+        && isValidDraft(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'category', 'content', 'version', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'category', 'content', 'language', 'version', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(draftId)
+        && isSignedIn()
+        && isValidDraft(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'content', 'language', 'version', 'status', 'updatedAt']);
+      allow delete: if isValidId(draftId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Case Intelligence Analyses
+    match /caseAnalyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(analysisId)
+        && isSignedIn()
+        && isValidCaseAnalysis(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'summaryMarkdown', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'fileName', 'fileType', 'summaryMarkdown', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(analysisId)
+        && isSignedIn()
+        && isValidCaseAnalysis(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summaryMarkdown', 'updatedAt']);
+      allow delete: if isValidId(analysisId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 10. Saved Judgments / Library Bookmarks
+    match /savedJudgments/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(itemId)
+        && isSignedIn()
+        && isValidSavedJudgment(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'verified', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'court', 'citation', 'date', 'sourceUrl', 'verified', 'notes', 'createdAt']);
+      allow update: if isValidId(itemId)
+        && isSignedIn()
+        && isValidSavedJudgment(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['notes']);
+      allow delete: if isValidId(itemId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 11. Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(notifId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'title', 'message', 'read', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'message', 'read', 'createdAt']);
+      allow update: if isValidId(notifId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notifId) && isSignedIn() && existing().ownerId == request.auth.uid;
+    }
+
+    // 12. Usage Logs (metadata only, no private content)
+    match /usageLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerId == request.auth.uid);
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidUsageLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['ownerId', 'feature', 'status', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'feature', 'model', 'status', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // 13. Audit Logs (admin-readable only)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isSignedIn()
+        && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['actorId', 'action', 'createdAt'])
+        && incoming().keys().hasOnly(['actorId', 'action', 'resourceType', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // 14. Contact Messages (public create with strict validation; admin-read only)
+    match /contactMessages/{msgId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(msgId)
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt'])
+        && incoming().keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']);
+      allow update, delete: if isAdmin();
+    }
+
+    // 15. System Config (authenticated read, admin write)
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(configId)
+        && isAdmin()
+        && isValidSystemConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().keys().hasAll(['defaultModel', 'enableResearchGrounding', 'enableDrafting', 'enableCaseIntelligence', 'dailyLimitPerUser', 'updatedAt'])
+        && incoming().keys().hasOnly(['defaultModel', 'enableResearchGrounding', 'enableDrafting', 'enableCaseIntelligence', 'dailyLimitPerUser', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

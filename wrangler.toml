@@ -1,0 +1,18 @@
+name = "nyaya-one-api-proxy"
+main = "worker/index.ts"
+compatibility_date = "2026-10-01"
+
+# Zero-cost defaults (no paid plan or credit card required)
+[vars]
+DAILY_FREE_AI_LIMIT = "25"
+ALLOWED_ORIGIN = "https://nyaya-one.pages.dev"
+
+# Optional Cloudflare D1 binding for relational free-tier quota/audit tables.
+# Create with: npx wrangler d1 create nyaya-one-db
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "nyaya-one-db"
+# database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Store your Gemini Free Tier key as an encrypted Worker secret:
+# npx wrangler secret put GEMINI_API_KEY

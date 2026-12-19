@@ -1,0 +1,6 @@
+{
+  "name": "NYAYA ONE",
+  "description": "Intelligent Legal Assistance. One Platform. AI-powered Indian legal research, drafting, case intelligence, statutory calculators, and case management.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
